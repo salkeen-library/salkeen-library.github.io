@@ -45,6 +45,13 @@ mark{background:var(--gold);color:#14233a;border-radius:3px;padding:0 2px}
 .tg{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 16px;border-bottom:1px solid var(--line)}
 .tg button{border:1px solid var(--turq);background:none;border-radius:20px;min-height:44px;padding:0 12px;font-size:14px;line-height:2}
 .tg small{color:var(--soft);font-size:12px;margin-inline-start:6px}
+.fo{font-size:15px;line-height:2.1;margin-top:2px}
+.sm{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:14px 0 6px}
+.sm h3{font-size:17px;line-height:2}.sm h3 small{font-weight:400;color:var(--soft);font-size:13px;margin-inline-start:6px}
+.sm>p{font-size:16px;line-height:2.1}
+.sec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:8px 0;text-align:start;min-height:48px;align-items:center;font-size:15px;line-height:1.9}
+.sec:first-of-type{margin-top:8px}.sec .t{white-space:nowrap}
+.sm .nt{font-size:13px;color:var(--soft);margin-top:8px;line-height:2}
 .back{border:0;background:none;color:var(--turq);height:48px;padding:0;margin-top:12px}
 .col{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 0;text-align:start;min-height:48px;align-items:center}
 .col span:last-child{color:var(--soft);font-size:14px}.en{direction:ltr;unicode-bidi:isolate;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5}
@@ -89,10 +96,15 @@ function home(){
   const c={};A.forEach(r=>{const k=r[1];(c[k]=c[k]||[0,0])[0]++;c[k][1]+=r[4]});
   const done={};T.forEach(r=>done[r.col]=(done[r.col]||0)+1);
   const keys=Object.keys(c).sort((x,y)=>(done[y]||0)-(done[x]||0)||(/^\d/.test(x)-/^\d/.test(y))||(x<y?-1:1));
-  m.innerHTML=`<h2>جن بیانات کا متن تیار ہے</h2>`+T.map(r=>`<div class="row">${pb(r.id,0,r.title)}<div><h3><button data-open="${esc(r.id)}">${esc(r.title)}</button></h3><p class="sub">${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span></p><p class="sub">${r.tags.map(esc).join('، ')}</p></div></div>`).join('')
+  m.innerHTML=`<h2>جن بیانات کا متن تیار ہے</h2>`+T.map(r=>`<div class="row">${pb(r.id,0,r.title)}<div><h3><button data-open="${esc(r.id)}">${esc(r.title)}</button></h3>${r.f?`<p class="fo">${esc(r.f)}</p>`:''}<p class="sub">${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span></p><p class="sub">${r.tags.map(esc).join('، ')}</p></div></div>`).join('')
   +`<h2>پورا ذخیرہ</h2><p class="sub">ہر مجموعے کی ریکارڈنگز۔ جن کا متن ابھی نہیں بنا، وہ ویب سائٹ پر سنی جا سکتی ہیں۔</p>`
   +keys.map(k=>`<button class="col" data-col="${esc(k)}"><span>${esc(cn(k))}</span><span>${done[k]?`${done[k]} کا متن تیار، `:''}کل ${c[k][0]}، ${c[k][1]>=5400?Math.round(c[k][1]/3600)+' گھنٹے':Math.round(c[k][1]/60)+' منٹ'}</span></button>`).join('')}
-function rec(r){m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">${esc(r.title)}</h2><p>${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span>، <a href="${esc(S+r.src)}">اصل آڈیو</a></p><p class="sub">[؟] کا مطلب ہے لفظ یقینی نہیں۔ [غیر واضح] کا مطلب ہے سمجھ نہیں آیا۔ مکمل آیت اور حدیث الگ خانے میں ہے۔</p>`
+const who=r=>/احسن بیگ/.test(r.sp||'')?'حضرت جی':'بیان کرنے والے بزرگ';
+function summ(r){if(!r.f)return'';const sec=r.sec||[];
+  return`<div class="sm"><h3>خلاصہ<small>مرتب کی طرف سے</small></h3><p>${esc(r.f)}</p>`
+  +(sec.length?`<p class="sub" style="margin-top:6px">بیان کے حصے۔ کسی حصے کو دبائیں تو آڈیو وہیں سے چلے گی۔</p>`+sec.map((x,i)=>`<button class="sec" data-play="${esc(r.id)}" data-s="${+x[0]}" data-jump="${+x[0]}" aria-label="${esc(x[1])}، ${mm(x[0])} سے چلائیں"><span class="t">${mm(x[0])}–${mm(i+1<sec.length?sec[i+1][0]:r.dur)}</span><span>${esc(x[1])}</span></button>`).join(''):'')
+  +`<p class="nt">یہ خلاصہ مرتب کی طرف سے ہے، ${who(r)} کے اپنے الفاظ نہیں؛ اصل الفاظ نیچے متن میں ہیں۔</p></div>`}
+function rec(r){m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">${esc(r.title)}</h2><p>${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span>، <a href="${esc(S+r.src)}">اصل آڈیو</a></p><p class="sub">[؟] کا مطلب ہے لفظ یقینی نہیں۔ [غیر واضح] کا مطلب ہے سمجھ نہیں آیا۔ مکمل آیت اور حدیث الگ خانے میں ہے۔</p>`+summ(r)
   +r.p.map(p=>`<section class="para" id="p${+p.s}"><button data-play="${esc(r.id)}" data-s="${+p.s}" aria-label="${mm(p.s)} سے چلائیں">${PLAY}<span class="t">${mm(p.s)}</span></button><p class="x">${text(p.x)}</p>`
    +p.v.map(v=>`<div class="v ${v.k==='q'?'':'h'}"><b>${vk[v.k]||''}</b><p class="${v.k==='u'?'':'ar'}">${esc(v.t)}</p><small>${esc(v.r)}${v.n?'۔ '+esc(v.n):''}</small></div>`).join('')+`</section>`).join('')}
 function hl(x,terms){const n=norm(x);let i=-1,t='';for(const k of terms){i=n.o.indexOf(k);if(i>-1){t=k;break}}
@@ -114,7 +126,7 @@ function topics(){const[gs,n]=groups();m.innerHTML=`<button class="back" data-ho
 function col(k){const r=A.filter(r=>r[1]===k);m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">${esc(cn(k))}</h2><p class="sub">${r.length} ریکارڈنگز</p>`+r.slice(0,shown).map(arow).join('')+(r.length>shown?'<button id="more">مزید دکھائیں</button>':'')}
 function route(){const r=T.find(r=>'#'+r.id===location.hash);r?rec(r):colOpen?col(colOpen):topOpen?topics():home()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.play)play(d.play,+d.s);
+  if(d.play){play(d.play,+d.s);if(d.jump){const p=$('p'+d.jump);p&&p.scrollIntoView({block:'start'})}}
   else if(d.open){q.value='';if(location.hash==='#'+d.open)route();else location.hash=d.open;setTimeout(()=>{const p=d.at&&$('p'+d.at);p?p.scrollIntoView({block:'center'}):scrollTo(0,0)},80)}
   else if('topics'in d){topOpen=true;colOpen=null;q.value='';if(location.hash)location.hash='';route();scrollTo(0,0)}
   else if('backTopics'in d){q.value='';route();scrollTo(0,0)}
