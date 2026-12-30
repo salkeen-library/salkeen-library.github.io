@@ -4,7 +4,7 @@
 <meta property="og:title" content="سالکین لائبریری">
 <meta property="og:description" content="موضوعات سے مربوط آڈیو لائبریری: حضرت جی محمد احسن بیگ صاحب رحمۃ اللہ علیہ اور حضرت سید بنیاد حسین شاہ صاحب رحمۃ اللہ علیہ کے بیانات">
 <meta property="og:site_name" content="سالکین لائبریری"><meta property="og:type" content="website">
-<meta name="claude:search" content="A searchable Urdu library of recorded talks. A person types a topic and gets the recording, date and minute where it was said, reads the text with full Quran verses and hadith set apart, and plays the audio from that minute. It also lists the whole recording archive by collection.">
+<meta name="claude:search" content="A searchable Urdu library of recorded talks. A person types a topic and gets the recording, date and minute where it was said, reads the text with full Quran verses and hadith set apart, and plays the audio from that minute. Each collection, such as the Dalayail or a year, has its own page, and the topics list covers them all.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap">
 <style>
@@ -105,7 +105,7 @@ const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const MON='جنوری فروری مارچ اپریل مئی جون جولائی اگست ستمبر اکتوبر نومبر دسمبر'.split(' ');
 const dt=d=>{if(!d)return'تاریخ درج نہیں';const p=d.split('-');return +p[2]+' '+MON[p[1]-1]+' '+p[0]};
 const COL={'All Special':'خاص بیانات','Dalayail':'دلائل','Dalial-us-Salook-Audio':'دلائل السلوک (آڈیو کتاب)','Hazrat-Gee-ra':'حضرت جی رحمۃ اللہ علیہ','Ashaar':'اشعار','Ashar-WithTranslation':'اشعار مع ترجمہ','Mizah':'مزاح','Waqia':'واقعات','Wazaif':'وظائف','Khawab-Sathies':'ساتھیوں کے خواب','Nuskha-e-Hikmat':'نسخۂ حکمت','Ayat-e-Zikar':'آیاتِ ذکر','All-Tilawat-Namaz':'تلاوت اور نماز','Assorted':'متفرق'};
-const cn=c=>COL[c]||c;
+const cn=c=>COL[c]||COL[String(c).replace(/_/g,' ')]||c;
 // one spelling for search: drop vowel marks, join Arabic and Urdu letter forms
 const MAP={'ي':'ی','ى':'ی','ئ':'ی','ك':'ک','ه':'ہ','ة':'ہ','ۃ':'ہ','ۂ':'ہ','ھ':'ہ','أ':'ا','إ':'ا','آ':'ا','ٱ':'ا','ؤ':'و'};
 const isMark=c=>/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/.test(c);
@@ -113,7 +113,12 @@ const norm=s=>{let o='',ix=[];for(let i=0;i<s.length;i++){const c=s[i];if(isMark
 const CITY=[[/\blhr\b|lahore/i,'lahore لاہور'],[/\bskt\b|sialkot/i,'sialkot سیالکوٹ'],[/\bkhi\b|karachi/i,'karachi کراچی'],[/pindi/i,'rawalpindi راولپنڈی پنڈی'],[/m[ -]?abad\b|mursh[ai]dabad/i,'murshidabad مرشد آباد'],[/multan/i,'ملتان'],[/peshawar/i,'پشاور'],[/mirpur/i,'میرپور'],[/\bsgd\b|sargodha/i,'sargodha سرگودھا'],[/\bqta\b|quetta/i,'quetta کوئٹہ'],[/\bHBS\b|baig/i,'حضرت بیگ صاحب']];
 const city=s=>CITY.filter(c=>c[0].test(s)).map(c=>c[1]).join(' ');
 const PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>';
-let T=[],A=[],G=[],cur=null,colOpen=null,shown=60,topOpen=false,gOpen=null;
+let T=[],A=[],G=[],cur=null,colOpen=null,shown=60,topOpen=false,gOpen=null,pend=0;const L={};
+// one text file per collection (data/c/<name>.json), fetched only when a record of it is opened or a search runs
+const slug=c=>String(c).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const load=c=>{const k=slug(c);return L[k]||(L[k]=fetch('data/c/'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(o=>{T.forEach(r=>{if(slug(r.col)===k&&o[r.id])r.p=o[r.id]})}).catch(e=>{delete L[k];throw e}))};
+const loadAll=()=>Promise.all([...new Set(T.map(r=>r.col))].map(load));
+const wait=s=>`<p class="sub" style="padding-top:20px">${s}</p>`;
 const vk={q:'مکمل آیت',h:'مکمل حدیث',s:'شعر',u:'تصدیق نہیں ہوئی'};
 const text=x=>esc(x).replace(/⟦/g,'<span class="ar">').replace(/⟧/g,'</span>');
 function play(id,s){const r=T.find(r=>r.id===id);if(!r)return;$('bar').hidden=false;$('now').textContent=r.title+'، '+cn(r.col)+'، '+dt(r.date);
@@ -124,29 +129,32 @@ function play(id,s){const r=T.find(r=>r.id===id);if(!r)return;$('bar').hidden=fa
   a.play().catch(e=>{if(e.name!=='AbortError')hint()})}
 function AU(r){return r.src?'https://www.salkeen.org'+r.src:'audio/'+r.id+'.mp3'}
 const hint=()=>{if(!$('now').textContent.includes('دبائیں'))$('now').textContent+='۔ چلانے کے لیے نیچے دبائیں'};
-a.ontimeupdate=()=>{const r=T.find(r=>r.id===cur);if(!r||location.hash!=='#'+cur)return;let k=0;r.p.forEach((p,i)=>{if(p.s<=a.currentTime+.3)k=i});
+a.ontimeupdate=()=>{const r=T.find(r=>r.id===cur);if(!r||location.hash!=='#'+cur)return;let k=0;(r.p||[]).forEach((p,i)=>{if(p.s<=a.currentTime+.3)k=i});
   document.querySelectorAll('.para').forEach((e,i)=>e.classList.toggle('on',i===k&&!a.paused))};
 const pb=(id,s,l)=>`<button class="pl" data-play="${esc(id)}" data-s="${+s}" aria-label="${esc(l)} چلائیں">${PLAY}</button>`;
+const row=r=>`<div class="row">${pb(r.id,0,r.title)}<div><h3><button data-open="${esc(r.id)}">${esc(r.title)}</button></h3>${r.f?`<p class="fo">${esc(r.f)}</p>`:''}<p class="sub">${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span></p><p class="sub">${r.tags.map(esc).join('، ')}</p></div></div>`;
 function home(){
-  const c={};A.forEach(r=>{const k=r[1];(c[k]=c[k]||[0,0])[0]++;c[k][1]+=r[4]});
-  const done={};T.forEach(r=>done[r.col]=(done[r.col]||0)+1);
+  const c={};A.forEach(r=>{const k=slug(r[1]);(c[k]=c[k]||[0,0,r[1]])[0]++;c[k][1]+=r[4]});
+  const done={};T.forEach(r=>{const k=slug(r.col);done[k]=(done[k]||0)+1;c[k]=c[k]||[0,0,r.col]});
   const keys=Object.keys(c).sort((x,y)=>(done[y]||0)-(done[x]||0)||(/^\d/.test(x)-/^\d/.test(y))||(x<y?-1:1));
-  m.innerHTML=`<h2>جن بیانات کا متن تیار ہے</h2>`+T.map(r=>`<div class="row">${pb(r.id,0,r.title)}<div><h3><button data-open="${esc(r.id)}">${esc(r.title)}</button></h3>${r.f?`<p class="fo">${esc(r.f)}</p>`:''}<p class="sub">${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span></p><p class="sub">${r.tags.map(esc).join('، ')}</p></div></div>`).join('')
-  +`<h2>پورا ذخیرہ</h2><p class="sub">ہر مجموعے کی ریکارڈنگز۔ جن کا متن ابھی نہیں بنا، وہ ویب سائٹ پر سنی جا سکتی ہیں۔</p>`
-  +keys.map(k=>`<button class="col" data-col="${esc(k)}"><span>${esc(cn(k))}</span><span>${done[k]?`${done[k]} کا متن تیار، `:''}کل ${c[k][0]}، ${c[k][1]>=5400?Math.round(c[k][1]/3600)+' گھنٹے':Math.round(c[k][1]/60)+' منٹ'}</span></button>`).join('')}
+  const btn=k=>`<button class="col" data-col="${esc(k)}"><span>${esc(cn(c[k][2]))}</span><span>${done[k]?`${done[k]} کا متن تیار، `:''}کل ${c[k][0]}، ${c[k][1]>=5400?Math.round(c[k][1]/3600)+' گھنٹے':Math.round(c[k][1]/60)+' منٹ'}</span></button>`;
+  m.innerHTML=`<h2>جن مجموعوں کا متن تیار ہو رہا ہے</h2><p class="sub">ہر مجموعے کا اپنا صفحہ ہے۔ موضوعات کی فہرست اور تلاش سب مجموعوں کے بیانات پر ہے۔</p>`+keys.filter(k=>done[k]).map(btn).join('')
+  +`<h2>پورا ذخیرہ</h2><p class="sub">باقی مجموعوں کی ریکارڈنگز۔ ان کا متن ابھی نہیں بنا، وہ ویب سائٹ پر سنی جا سکتی ہیں۔</p>`+keys.filter(k=>!done[k]).map(btn).join('')}
 const who=r=>/احسن بیگ/.test(r.sp||'')?'حضرت جی':'بیان کرنے والے بزرگ';
 function summ(r){if(!r.f)return'';const sec=r.sec||[];
   return`<div class="sm"><h3>خلاصہ<small>مرتب کی طرف سے</small></h3><p>${esc(r.f)}</p>`
   +(sec.length?`<p class="sub" style="margin-top:6px">بیان کے حصے۔ کسی حصے کو دبائیں تو آڈیو وہیں سے چلے گی۔</p>`+sec.map((x,i)=>`<button class="sec" data-play="${esc(r.id)}" data-s="${+x[0]}" data-jump="${+x[0]}" aria-label="${esc(x[1])}، ${mm(x[0])} سے چلائیں"><span class="t">${mm(x[0])}–${mm(i+1<sec.length?sec[i+1][0]:r.dur)}</span><span>${esc(x[1])}</span></button>`).join(''):'')
   +`<p class="nt">یہ خلاصہ مرتب کی طرف سے ہے، ${who(r)} کے اپنے الفاظ نہیں؛ اصل الفاظ نیچے متن میں ہیں۔</p></div>`}
-function rec(r){m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">${esc(r.title)}</h2><p>${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span>، <a href="${esc(S+r.src)}">اصل آڈیو</a></p><p class="sub">[؟] کا مطلب ہے لفظ یقینی نہیں۔ [غیر واضح] کا مطلب ہے سمجھ نہیں آیا۔ مکمل آیت اور حدیث الگ خانے میں ہے۔</p>`+summ(r)
+function rec(r){if(!r.p){m.innerHTML=wait('بیان کا متن کھل رہا ہے۔');load(r.col).then(()=>{if(location.hash==='#'+r.id&&!q.value)rec(r)},()=>{m.innerHTML=wait('متن نہیں کھل سکا۔ صفحہ دوبارہ کھولیں۔')});return}
+  m.innerHTML=`<button class="back" data-col="${esc(slug(r.col))}">واپس: ${esc(cn(r.col))}</button><h2 style="margin-top:0">${esc(r.title)}</h2><p>${esc(r.sp||'')}</p><p class="sub">${esc(cn(r.col))}، ${dt(r.date)}، <span class="t">${mm(r.dur)}</span>، <a href="${esc(S+r.src)}">اصل آڈیو</a></p><p class="sub">[؟] کا مطلب ہے لفظ یقینی نہیں۔ [غیر واضح] کا مطلب ہے سمجھ نہیں آیا۔ مکمل آیت اور حدیث الگ خانے میں ہے۔</p>`+summ(r)
   +r.p.map(p=>`<section class="para" id="p${+p.s}"><button data-play="${esc(r.id)}" data-s="${+p.s}" aria-label="${mm(p.s)} سے چلائیں">${PLAY}<span class="t">${mm(p.s)}</span></button><p class="x">${text(p.x)}</p>`
-   +p.v.map(v=>`<div class="v ${v.k==='q'?'':'h'}"><b>${vk[v.k]||''}</b><p class="${v.k==='u'?'':'ar'}">${esc(v.t)}</p><small>${esc(v.r)}${v.n?'۔ '+esc(v.n):''}</small></div>`).join('')+`</section>`).join('')}
+   +p.v.map(v=>`<div class="v ${v.k==='q'?'':'h'}"><b>${vk[v.k]||''}</b><p class="${v.k==='u'?'':'ar'}">${esc(v.t)}</p><small>${esc(v.r)}${v.n?'۔ '+esc(v.n):''}</small></div>`).join('')+`</section>`).join('');setTimeout(()=>{const p=pend&&$('p'+pend);p?p.scrollIntoView({block:'center'}):scrollTo(0,0);pend=0},30)}
 function hl(x,terms){const n=norm(x);let i=-1,t='';for(const k of terms){i=n.o.indexOf(k);if(i>-1){t=k;break}}
   if(i<0)return esc(x.slice(0,170))+'…';const s=n.ix[i],e=(n.ix[i+t.length-1]??s)+1,b=x.lastIndexOf(' ',Math.max(0,s-70)),f=Math.max(0,b);
   const cl=z=>esc(z.replace(/[⟦⟧]/g,''));return(f?'…':'')+cl(x.slice(f,s))+'<mark>'+cl(x.slice(s,e))+'</mark>'+cl(x.slice(e,e+110))+'…'}
 const arow=r=>`<div class="arc"><a class="en" href="${esc(S+r[5])}">${esc(r[0])}</a><p class="sub">${esc(cn(r[1]))}${r[2]?'، <span class="en">'+esc(r[2])+'</span>':''}، ${dt(r[3])}، <span class="t">${mm(r[4])}</span></p></div>`;
 function find(){const full=norm(q.value.trim()).o,terms=full.split(/\s+/).filter(w=>w.length>1);if(!terms.length)return route();
+  if(T.some(r=>!r.p)){m.innerHTML=wait('تلاش کے لیے سب بیانات کا متن کھل رہا ہے۔');loadAll().then(()=>{if(q.value)find()},()=>{m.innerHTML=wait('متن نہیں کھل سکا۔ صفحہ دوبارہ کھولیں۔')});return}
   const hits=[];T.forEach(r=>{const tg=norm(r.tags.join(' ')+' '+r.title+' '+r.en+' '+(r.sp||'')).o;r.p.forEach((p,i)=>{const o=norm(p.x+' '+p.v.map(v=>v.t+' '+v.r).join(' ')).o;let s=0;if(o.includes(full))s+=10;terms.forEach(w=>{if(o.includes(w))s+=2});if(!i&&tg.includes(full))s+=6;
     if(s>=Math.min(terms.length*2,10)||(s>=6))hits.push([s,r,p])})});hits.sort((x,y)=>y[0]-x[0]);
   const ar=A.filter(r=>{const o=norm(r[0]+' '+r[2]+' '+cn(r[1])+' '+r[1]+' '+r[3]+' '+dt(r[3])+' '+city(r[0]+' '+r[2])).o;return terms.every(w=>o.includes(w))});
@@ -158,22 +166,25 @@ function groups(){const n={};T.forEach(r=>r.tags.forEach(t=>n[t]=(n[t]||0)+1));c
 function topics(){const[gs,n]=groups();m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">موضوعات</h2><p class="sub">کسی حصے کو دبائیں تو اس کے موضوعات کھلیں گے۔ موضوع کے ساتھ کا عدد بتاتا ہے کہ وہ کتنے بیانات میں ہے۔</p>`
   +gs.map((g,i)=>{const o=gOpen===g.g;return`<button class="g" data-g="${esc(g.g)}" aria-expanded="${o}"><span>${esc(g.g)}</span><span>${g.t.length} موضوعات</span></button>`
    +(o?`<div class="tg">${g.t.map(t=>`<button data-tag="${esc(t)}">${esc(t)}<small>${n[t]}</small></button>`).join('')}</div>`:'')}).join('')}
-function col(k){const r=A.filter(r=>r[1]===k);m.innerHTML=`<button class="back" data-home>واپس فہرست پر</button><h2 style="margin-top:0">${esc(cn(k))}</h2><p class="sub">${r.length} ریکارڈنگز</p>`+r.slice(0,shown).map(arow).join('')+(r.length>shown?'<button id="more">مزید دکھائیں</button>':'')}
-function route(){const r=T.find(r=>'#'+r.id===location.hash);r?rec(r):colOpen?col(colOpen):topOpen?topics():home()}
+function col(k){const r=A.filter(x=>slug(x[1])===k),d=T.filter(x=>slug(x.col)===k),nm=cn((r[0]||[])[1]||(d[0]||{}).col||k);
+  m.innerHTML=`<button class="back" data-home>واپس مجموعوں پر</button><h2 style="margin-top:0">${esc(nm)}</h2>`
+  +(d.length?`<h2>جن بیانات کا متن تیار ہے (${d.length})</h2>`+d.map(row).join(''):'')
+  +`<h2>اس مجموعے کی ساری ریکارڈنگز (${r.length})</h2><p class="sub">یہ ویب سائٹ پر سنی جا سکتی ہیں۔</p>`+r.slice(0,shown).map(arow).join('')+(r.length>shown?'<button id="more">مزید دکھائیں</button>':'')}
+function route(){const h=location.hash,r=T.find(r=>'#'+r.id===h);if(r)return rec(r);if(h.startsWith('#c-')){colOpen=h.slice(3);return col(colOpen)}colOpen=null;topOpen?topics():home()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.play){play(d.play,+d.s);if(d.jump){const p=$('p'+d.jump);p&&p.scrollIntoView({block:'start'})}}
-  else if(d.open){q.value='';if(location.hash==='#'+d.open)route();else location.hash=d.open;setTimeout(()=>{const p=d.at&&$('p'+d.at);p?p.scrollIntoView({block:'center'}):scrollTo(0,0)},80)}
+  else if(d.open){q.value='';pend=+d.at||0;if(location.hash==='#'+d.open)route();else location.hash=d.open}
   else if('topics'in d){topOpen=true;colOpen=null;q.value='';if(location.hash)location.hash='';route();scrollTo(0,0)}
   else if('backTopics'in d){q.value='';route();scrollTo(0,0)}
   else if(d.g){gOpen=gOpen===d.g?null:d.g;topics();const e=[...document.querySelectorAll('.g')].find(e=>e.dataset.g===d.g);e&&e.scrollIntoView({block:'start'})}
   else if('home'in d){colOpen=null;topOpen=false;gOpen=null;q.value='';if(location.hash)location.hash='';route();scrollTo(0,0)}
-  else if(d.col){colOpen=d.col;shown=60;route();scrollTo(0,0)}
+  else if(d.col){shown=60;topOpen=false;q.value='';if(location.hash==='#c-'+d.col)route();else location.hash='c-'+d.col;scrollTo(0,0)}
   else if(d.tag){q.value=d.tag;find();scrollTo(0,0)}
   else if(b.id==='more'){shown+=100;col(colOpen)}});
 q.addEventListener('input',find);addEventListener('hashchange',()=>{if(!q.value)route()});
-addEventListener('claude:export',e=>{try{e.detail.setRows('#m',T.flatMap(r=>r.p.map(p=>({'بیان':r.title,'تاریخ':r.date,'منٹ':mm(p.s),'متن':p.x.replace(/[⟦⟧]/g,''),'آیت یا حدیث':p.v.map(v=>v.t+' ('+v.r+')').join(' ')}))))}catch{}});
+addEventListener('claude:export',e=>{try{e.detail.setRows('#m',T.flatMap(r=>(r.p||[]).map(p=>({'بیان':r.title,'تاریخ':r.date,'منٹ':mm(p.s),'متن':p.x.replace(/[⟦⟧]/g,''),'آیت یا حدیث':p.v.map(v=>v.t+' ('+v.r+')').join(' ')}))))}catch{}});
 fetch('data/topics.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(g=>{G=g;if(topOpen&&!q.value)route()});
-Promise.all(['texts','archive'].map(f=>fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([t,r])=>{T=t;A=r;
+Promise.all(['index','archive'].map(f=>fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([t,r])=>{T=t;A=r;
   const h=window.claude?.hot;h?.snapshot?.(()=>({q:q.value,colOpen,topOpen,gOpen}));const go=d=>{if(d?.q)q.value=d.q;colOpen=d?.colOpen||null;topOpen=!!d?.topOpen;gOpen=d?.gOpen||null;q.value?find():route()};h?.ready?h.ready(go):go(h?.data)})
  .catch(()=>{m.innerHTML='<p style="padding-top:20px">فہرست نہیں کھل سکی۔ صفحہ دوبارہ کھولیں۔</p>'});
 }
